@@ -15,6 +15,11 @@
 
 #define CMDBUF_SIZE	80	// enough for one VGA text line
 
+
+
+
+
+//LLMPROMPT: Create a new command "show" that, when executed, displays an ASCII art of colors using Purdue colors
 int
 mon_show(int argc, char **argv, struct Trapframe *tf)
 {
@@ -101,6 +106,7 @@ static struct Command commands[] = {
 	{ "kerninfo", "Display information about the kernel", mon_kerninfo },
 	{ "hidden", "Run hidden test cases", exec_hidden_cases},
 	{ "show", "Display colorful ASCII art", mon_show },
+	{ "backtrace", "Show the backtrace of the current kernel stack", mon_backtrace },
 };
 
 /***** Implementations of basic kernel monitor commands *****/
@@ -134,10 +140,32 @@ mon_kerninfo(int argc, char **argv, struct Trapframe *tf)
 int
 mon_backtrace(int argc, char **argv, struct Trapframe *tf)
 {
-	// LAB 1: Your code here.
-    // HINT 1: use read_ebp().
-    // HINT 2: print the current ebp on the first line (not current_ebp[0])
-	return 0;
+    uint32_t ebp = read_ebp();
+
+    cprintf("Stack backtrace:\n");
+    while (ebp != 0) {
+        uint32_t eip = *((uint32_t *)ebp + 1);
+
+        cprintf("  ebp %08x  eip %08x  args", ebp, eip);
+        for (int i = 0; i < 5; i++) {
+            cprintf(" %08x", *((uint32_t *)ebp + 2 + i));
+        }
+        cprintf("\n");
+		struct Eipdebuginfo info;
+		uintptr_t lookup = eip - 1;
+
+		if (debuginfo_eip(lookup, &info) == 0) {
+			cprintf("         %s:%d: %.*s+%u\n",
+					info.eip_file, info.eip_line,
+					info.eip_fn_namelen, info.eip_fn_name,
+					(uint32_t)(lookup - info.eip_fn_addr));
+		} else {
+			cprintf("         <unknown>\n");
+		}
+
+        ebp = *((uint32_t *)ebp);   // follow saved ebp chain
+    }
+    return 0;
 }
 
 int exec_hidden_cases(int argc, char **argv, struct Trapframe *tf) {

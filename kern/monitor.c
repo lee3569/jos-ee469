@@ -1,6 +1,6 @@
 // Simple command-line kernel monitor useful for
 // controlling the kernel and exploring the system interactively.
-
+ 
 #include <inc/stdio.h>
 #include <inc/string.h>
 #include <inc/memlayout.h>
@@ -14,6 +14,83 @@
 #define CMDBUF_SIZE	80	// enough for one VGA text line
 
 
+
+
+
+//LLMPROMPT: Create a new command "show" that, when executed, displays an ASCII art of colors using Purdue colors
+int
+mon_show(int argc, char **argv, struct Trapframe *tf)
+{
+    // 색상 코드 정의
+    // Foreground colors (0-15)
+    #define BLACK       0
+    #define BLUE        1
+    #define GREEN       2
+    #define CYAN        3
+    #define RED         4
+    #define MAGENTA     5
+    #define BROWN       6
+    #define LIGHT_GRAY  7
+    #define DARK_GRAY   8
+    #define LIGHT_BLUE  9
+    #define LIGHT_GREEN 10
+    #define LIGHT_CYAN  11
+    #define LIGHT_RED   12
+    #define LIGHT_MAGENTA 13
+    #define YELLOW      14
+    #define WHITE       15
+    
+    int i;
+    
+    cprintf("\n");
+    
+    // 1. 빨간색 줄
+    console_set_color(LIGHT_RED, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    // 2. 노란색 줄 (Purdue Gold!)
+    console_set_color(YELLOW, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    // 3. 초록색 줄
+    console_set_color(LIGHT_GREEN, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    // 4. 시안색 줄
+    console_set_color(LIGHT_CYAN, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    // 5. 파란색 줄
+    console_set_color(LIGHT_BLUE, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    // 6. 마젠타 줄
+    console_set_color(LIGHT_MAGENTA, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    // 7. 흰색 줄
+    console_set_color(WHITE, BLACK);
+    for (i = 0; i < 60; i++) cprintf("-");
+    cprintf("\n");
+    
+    cprintf("\n");
+    
+    // 메시지 (골드 색상으로)
+    console_set_color(YELLOW, BLACK);
+    cprintf("BOILER UP! - Purdue Pride in Colors!\n");
+    
+    // 색상 원래대로 복구
+    console_set_color(LIGHT_GRAY, BLACK);
+    
+    return 0;
+}
+
 struct Command {
 	const char *name;
 	const char *desc;
@@ -25,6 +102,11 @@ struct Command {
 static struct Command commands[] = {
 	{ "help", "Display this list of commands", mon_help },
 	{ "kerninfo", "Display information about the kernel", mon_kerninfo },
+	{ "hidden", "Run hidden test cases", exec_hidden_cases},
+    { "show", "Display colorful ASCII art", mon_show },
+    { "backtrace", "Show the backtrace of the current kernel stack", mon_backtrace },
+
+
 };
 
 /***** Implementations of basic kernel monitor commands *****/
@@ -58,10 +140,32 @@ mon_kerninfo(int argc, char **argv, struct Trapframe *tf)
 int
 mon_backtrace(int argc, char **argv, struct Trapframe *tf)
 {
-	// LAB 1: Your code here.
-    // HINT 1: use read_ebp().
-    // HINT 2: print the current ebp on the first line (not current_ebp[0])
-	return 0;
+    uint32_t ebp = read_ebp();
+
+    cprintf("Stack backtrace:\n");
+    while (ebp != 0) {
+        uint32_t eip = *((uint32_t *)ebp + 1);
+
+        cprintf("  ebp %08x  eip %08x  args", ebp, eip);
+        for (int i = 0; i < 5; i++) {
+            cprintf(" %08x", *((uint32_t *)ebp + 2 + i));
+        }
+        cprintf("\n");
+		struct Eipdebuginfo info;
+		uintptr_t lookup = eip - 1;
+
+		if (debuginfo_eip(lookup, &info) == 0) {
+			cprintf("         %s:%d: %.*s+%u\n",
+					info.eip_file, info.eip_line,
+					info.eip_fn_namelen, info.eip_fn_name,
+					(uint32_t)(lookup - info.eip_fn_addr));
+		} else {
+			cprintf("         <unknown>\n");
+		}
+
+        ebp = *((uint32_t *)ebp);   // follow saved ebp chain
+    }
+    return 0;
 }
 
 

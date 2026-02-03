@@ -22,5 +22,5 @@ int cons_getc(void);
 
 void kbd_intr(void); // irq 1
 void serial_intr(void); // irq 4
-
+void console_set_color(int fg, int bg);
 #endif /* _CONSOLE_H_ */

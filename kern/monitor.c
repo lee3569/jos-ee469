@@ -10,6 +10,7 @@
 #include <kern/console.h>
 #include <kern/monitor.h>
 #include <kern/kdebug.h>
+#include <kern/hidden.h>
 
 #define CMDBUF_SIZE	80	// enough for one VGA text line
 
@@ -97,6 +98,7 @@ struct Command {
 	// return -1 to force monitor to exit
 	int (*func)(int argc, char** argv, struct Trapframe* tf);
 };
+int exec_hidden_cases(int argc, char **argv, struct Trapframe *tf);
 
 // LAB 1: add your command to here...
 static struct Command commands[] = {
@@ -167,7 +169,12 @@ mon_backtrace(int argc, char **argv, struct Trapframe *tf)
     }
     return 0;
 }
-
+int
+exec_hidden_cases(int argc, char **argv, struct Trapframe *tf)
+{
+    hidden_test_cases();
+    return 0;
+}
 
 
 /***** Kernel monitor command interpreter *****/

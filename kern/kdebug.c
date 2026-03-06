@@ -1,4 +1,4 @@
-#include <inc/stab.h>
+#include <inc/stab.h> 
 #include <inc/string.h>
 #include <inc/memlayout.h>
 #include <inc/assert.h>
@@ -180,7 +180,23 @@ debuginfo_eip(uintptr_t addr, struct Eipdebuginfo *info)
 		if (stabs[lfun].n_strx < stabstr_end - stabstr)
 			info->eip_fn_name = stabstr + stabs[lfun].n_strx;
 		info->eip_fn_addr = stabs[lfun].n_value;
-		addr -= info->eip_fn_addr;
+		
+		// CRITICAL FIX: Check if we got a function end marker (small n_value)
+		// If so, search backwards for the actual function start
+		if (info->eip_fn_addr < 0x10000) {
+			// This is likely a function end marker, search for function start
+			int lfun2 = lfile;
+			int rfun2 = lfun - 1;  // Search before the end marker
+			stab_binsearch(stabs, &lfun2, &rfun2, N_FUN, addr);
+			
+			if (lfun2 <= rfun2 && stabs[lfun2].n_value >= ULIM) {
+				// Found the actual function start
+				info->eip_fn_addr = stabs[lfun2].n_value;
+				if (stabs[lfun2].n_strx < stabstr_end - stabstr)
+					info->eip_fn_name = stabstr + stabs[lfun2].n_strx;
+				lfun = lfun2;  // Update lfun for line number search
+			}
+		}
 		// Search within the function definition for the line number.
 		lline = lfun;
 		rline = rfun;
@@ -193,7 +209,7 @@ debuginfo_eip(uintptr_t addr, struct Eipdebuginfo *info)
 	}
 	// Ignore stuff after the colon.
 	info->eip_fn_namelen = strfind(info->eip_fn_name, ':') - info->eip_fn_name;
-
+	addr -= info->eip_fn_addr;
 
 	// Search within [lline, rline] for the line number stab.
 	// If found, set info->eip_line to the correct line number.
@@ -205,7 +221,10 @@ debuginfo_eip(uintptr_t addr, struct Eipdebuginfo *info)
 	//	Look at the STABS documentation and <inc/stab.h> to find
 	//	which one.
 	// Your code here.
-
+	stab_binsearch(stabs, &lline, &rline, N_SLINE, addr);
+	if (lline > rline)
+		return -1;
+	info->eip_line = stabs[lline].n_desc;
 
 	// Search backwards from the line number for the relevant filename
 	// stab.

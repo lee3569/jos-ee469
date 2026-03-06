@@ -1,0 +1,24 @@
+a. Entries from 960-1023 handle the KERNBASE mapping, mapping virtual addr of 0xF0000000-0xFFFFFFFF to physical address 0x00000000-0x0ffffffff. Each entry points to a page table covering 4MB region.
+Entry 957 is for UVPT, recursively mapping kern_pgdir to itself.
+Entry 956 is for UPAGES, pointing to the page table mapping PageInfo array.
+Entry 959 handles kernel stack region mapping bootstack.
+Remaining entries are initially empty and will be used when user programs are loaded afterwards.
+(table)
+b. Page level protection bits protects the kernel memory. 
+For example, kernel mappings is done by PTE_W only which is a kernel RW, and user has no access.
+PTE_U is a user accessible bit, and pages without this bit can only be accessed in kernel mode.
+
+c. 4GB physical memory.
+This is because of the limitation of the 32-bit address architecture.
+Two level paging has 1024 page directory entries each pointing to 1024 page table entries, with each page 4KB.
+Therefore, theoretically, the maximum should be 1024*1024*4KB = 4GB. Unless physical address extension is implemented, both the virtual and physical address spaces are limited to 32 bits.
+256GB kernel starts from 0xf05
+d. Assuming maximum physical memory to be 4GB, memory management overhead is around 12MB.
+It has three components: page directory, page table, PageInfo array (4KB, 4MB, 8MB respectively).
+The exact number of page tables depend on how much memory is actually mapped, so overhead may be less in real setting.
+approximately 700kb
+e. After enabling paging, the low EIP continues continues executing correctly through the identity mapping.
+The code then jumps to relocated label, which is linked at a high virtual address that is greater than KERNBASE.
+In entry.S, paging is enabled by loading entry_pgdir into CR3 and setting the PG bit in CR0. This is done at a low physical address.
+This is possible because entrypgdir.c sets up two simultaneous mappings using the same page table, until entry 960 creates a high mapping from virtual address to same physical address.
+This transition is necessary because the kernel run in high virtual address space to separate kernel and user address space.

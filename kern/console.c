@@ -12,7 +12,7 @@
 
 static void cons_intr(int (*proc)(void));
 static void cons_putc(int c);
-
+static int text_color = 0x0700;
 // Stupid I/O delay routine necessitated by historical PC design flaws
 static void
 delay(void)
@@ -166,7 +166,7 @@ cga_putc(int c)
 {
 	// if no attribute given, then use black on white
 	if (!(c & ~0xFF))
-		c |= 0x0700;
+		c |= text_color;
 
 	switch (c & 0xff) {
 	case '\b':
@@ -199,7 +199,7 @@ cga_putc(int c)
 
 		memmove(crt_buf, crt_buf + CRT_COLS, (CRT_SIZE - CRT_COLS) * sizeof(uint16_t));
 		for (i = CRT_SIZE - CRT_COLS; i < CRT_SIZE; i++)
-			crt_buf[i] = 0x0700 | ' ';
+			crt_buf[i] = text_color | ' ';
 		crt_pos -= CRT_COLS;
 	}
 
@@ -478,4 +478,9 @@ iscons(int fdnum)
 {
 	// used by readline
 	return 1;
+}
+void
+console_set_color(int fg, int bg)
+{
+    text_color = ((bg & 0x0F) << 12) | ((fg & 0x0F) << 8);
 }

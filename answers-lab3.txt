@@ -1,0 +1,4 @@
+1. Since the traps that CPU push the error code and traps that don't are different, they have to be dealt differently. The same handler would not be able to tell the presence of error code.
+2. I did not. $14 produce interrupt vector 13 because the IDT entry for page fault has DPL at 0, so user mode code is not allowed to execute it directly.
+3. They separate the privilege. User code cannot invoke random interrupt handlers but only the ones that is marked with DPL at 3. It prevents user programs from accessing kernel handlers like page fault.
+4. Set the DPL at 3 in setgate so user mode code can trigger it. If the DPL is at 0, it is returned a Protection Fault.

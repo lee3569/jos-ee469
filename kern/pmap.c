@@ -624,7 +624,6 @@ mmio_map_region(physaddr_t pa, size_t size)
 	// beginning of the MMIO region.  Because this is static, its
 	// value will be preserved between calls to mmio_map_region
 	// (just like nextfree in boot_alloc).
-	static uintptr_t base = MMIOBASE;
 
 	// Reserve size bytes of virtual memory starting at base and
 	// map physical pages [pa,pa+size) to virtual addresses
@@ -644,13 +643,15 @@ mmio_map_region(physaddr_t pa, size_t size)
 	// Hint: The staff solution uses boot_map_region.
 	//
 	// Your code here:
-	size = ROUNDUP(size, PGSIZE);
-	if(base + size > MMIOLIM)
-		panic("mmio_map_region: overflow MMIOLIM\n");
-	boot_map_region(kern_pgdir, base, size, pa, PTE_PCD | PTE_PWT | PTE_W);
-	uintptr_t ret = base;
-	base += size;
-	return (void *) ret;
+	static uintptr_t base = MMIOBASE;
+
+    size = ROUNDUP(size, PGSIZE);
+    if (base + size > MMIOLIM)
+        panic("mmio_map_region: overflow MMIOLIM");
+    boot_map_region(kern_pgdir, base, size, pa, PTE_PCD | PTE_PWT | PTE_W);
+    uintptr_t ret = base;
+    base += size;
+    return (void *)ret;
 }
 
 static uintptr_t user_mem_check_addr;

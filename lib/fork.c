@@ -16,7 +16,6 @@ pgfault(struct UTrapframe *utf)
 {
 	void *addr = (void *) utf->utf_fault_va;
 	uint32_t err = utf->utf_err;
-	int r;
 
 	// Check that the faulting access was (1) a write, and (2) to a
 	// copy-on-write page.  If not, panic.
@@ -33,8 +32,18 @@ pgfault(struct UTrapframe *utf)
 	//   You should make three system calls.
 
 	// LAB 4: Your code here.
+	if (!(err & FEC_WR) || !(uvpt[PGNUM(addr)] & PTE_COW))
+        panic("pgfault: not a COW fault, err=%x addr=%x", err, addr);
 
-	panic("pgfault not implemented");
+    addr = ROUNDDOWN(addr, PGSIZE);
+    if (sys_page_alloc(0, PFTEMP, PTE_P|PTE_U|PTE_W) < 0)
+        panic("pgfault: sys_page_alloc failed");
+    memmove(PFTEMP, addr, PGSIZE);
+    if (sys_page_map(0, PFTEMP, 0, addr, PTE_P|PTE_U|PTE_W) < 0)
+        panic("pgfault: sys_page_map failed");
+    if (sys_page_unmap(0, PFTEMP) < 0)
+        panic("pgfault: sys_page_unmap failed");
+	// panic("pgfault not implemented");
 }
 
 //
@@ -51,10 +60,23 @@ pgfault(struct UTrapframe *utf)
 static int
 duppage(envid_t envid, unsigned pn)
 {
-	int r;
+	// int r;
+	void *addr = (void *)(pn * PGSIZE);
+    int perm = PTE_P | PTE_U;
+
+    if ((uvpt[pn] & PTE_W) || (uvpt[pn] & PTE_COW)) {
+        perm |= PTE_COW;
+        if (sys_page_map(0, addr, envid, addr, perm) < 0)
+            panic("duppage: sys_page_map child failed");
+        if (sys_page_map(0, addr, 0, addr, perm) < 0)
+            panic("duppage: sys_page_map parent failed");
+    } else {
+        if (sys_page_map(0, addr, envid, addr, perm) < 0)
+            panic("duppage: sys_page_map failed");
+    }
 
 	// LAB 4: Your code here.
-	panic("duppage not implemented");
+	// panic("duppage not implemented");
 	return 0;
 }
 
@@ -78,7 +100,31 @@ envid_t
 fork(void)
 {
 	// LAB 4: Your code here.
-	panic("fork not implemented");
+	// panic("fork not implemented");
+	set_pgfault_handler(pgfault);
+
+    envid_t envid = sys_exofork();
+    if (envid < 0) panic("fork: sys_exofork failed");
+    if (envid == 0) {
+        thisenv = &envs[ENVX(sys_getenvid())];
+        return 0;
+    }
+
+    uintptr_t addr;
+    for (addr = 0; addr < USTACKTOP; addr += PGSIZE) {
+        if ((uvpd[PDX(addr)] & PTE_P) && (uvpt[PGNUM(addr)] & PTE_P))
+            duppage(envid, PGNUM(addr));
+    }
+
+    if (sys_page_alloc(envid, (void *)(UXSTACKTOP - PGSIZE), PTE_P|PTE_U|PTE_W) < 0)
+        panic("fork: sys_page_alloc exception stack failed");
+
+    sys_env_set_pgfault_upcall(envid, thisenv->env_pgfault_upcall);
+
+    if (sys_env_set_status(envid, ENV_RUNNABLE) < 0)
+        panic("fork: sys_env_set_status failed");
+
+    return envid;
 }
 
 // Challenge!
